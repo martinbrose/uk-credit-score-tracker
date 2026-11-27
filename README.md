@@ -73,7 +73,7 @@ Then open http://localhost:8000. The encryption features need a secure context, 
 ## Where the bands come from
 
 - Experian (0–1,250): [What is a good credit score?](https://www.experian.co.uk/consumer/guides/good-credit-score.html)
-- TransUnion (0–999, from late September 2026): [New credit score bands](https://www.transunion.co.uk/consumer/new-credit-score)
+- TransUnion (0–710): [Old and new credit score bands](https://www.transunion.co.uk/consumer/new-credit-score). TransUnion has announced a new 0–999 score, but Credit Karma still shows the 0–710 one, so the app uses that until Credit Karma switches.
 - Equifax (0–1,000): [ClearScore, What is a good or bad credit score?](https://www.clearscore.com/learn/credit-score-and-report/what-is-a-good-or-bad-credit-score). Equifax's own pages don't list the cut-offs.
 
 Providers can change their bands. If yours shows something different, go by the provider.
