@@ -1,0 +1,8 @@
+# Personal data: never commit exports, backups or calendar files made by the app
+credit-scores-*
+*.csv
+*.ics
+
+# OS clutter
+.DS_Store
+Thumbs.db
