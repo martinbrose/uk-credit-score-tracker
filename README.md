@@ -19,7 +19,8 @@ Each copy keeps its own data. To move your history between them, export it from 
   - Experian, on Experian's own site or app
   - TransUnion, through Credit Karma
   - Equifax, through ClearScore
-- **Bands and history.** Shows each score's band and how it has moved, on separate charts. Each agency uses its own scale, so the scores can't be compared with one another.
+- **Bands and history.** Shows each score's band and how it has moved, on a separate chart per agency with that agency's published bands shaded behind the line. Each chart carries its change over the past week and over four weeks. Each agency uses its own scale, so the scores can't be compared with one another.
+- **An example to start from.** Before your first reading, the dashboard shows a clearly marked example — invented numbers, never saved — so you can see what the dials and charts will look like. It goes for good as soon as you save a real reading.
 - **Extra details and notes.** Optionally records the date the provider last updated the score, alerts, credit utilisation, new hard searches and notes. You can also add timeline notes, such as "moved house", which appear behind the charts.
 - **Tips.** Gives a few fixed, plain-English tips, such as when utilisation is over 30% or a score drops by 20 points or more.
 - **Reminders.** A weekly calendar reminder (.ics). In the desktop app, also a notification on the due date and a menu bar item.
@@ -27,6 +28,13 @@ Each copy keeps its own data. To move your history between them, export it from 
 - **Optional passphrase lock.** Encrypts your readings on your device.
 
 ![Weekly check, step 1: Experian](docs/weekly-check.png)
+
+<details>
+<summary>First run, before you have any readings</summary>
+
+![The dashboard before the first check, showing a clearly marked example](docs/first-run.png)
+
+</details>
 
 <details>
 <summary>Dark mode</summary>

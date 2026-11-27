@@ -113,7 +113,7 @@ main{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 5
 @media(max-width:860px){.cards{grid-template-columns:minmax(0,1fr)}}
 .card{border:1px solid var(--rule);border-radius:12px;padding:18px 20px 20px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
 .card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.card h3{color:var(--ac)}
+.card h3,.card h4{color:var(--ac);font-size:22px}
 .via{font-size:14px;color:var(--muted)}
 .gauge{width:100%;max-width:280px;height:auto;display:block;margin:6px auto 0;overflow:visible}
 .gauge .gl{font-size:11px;fill:var(--muted);font-family:system-ui,sans-serif}
@@ -215,6 +215,7 @@ legend{font-weight:700;padding:0 6px}
 .hist .lab{font-size:14px;font-weight:700;fill:var(--ac)}
 .hist .lab2{font-size:12px;fill:var(--muted)}
 .hist .goodlab{font-size:11px;fill:var(--good-ink)}
+.hist .bandlab{font-size:11px;fill:var(--muted)}
 .evstrip{position:relative}
 .evlabel{position:absolute;top:0;font-size:12px;line-height:1.25;color:var(--event-ink);background:var(--event-bg);border-left:3px solid var(--event);padding:2px 6px;border-radius:0 4px 4px 0;max-width:180px;max-height:32px;overflow:hidden}
 .panel-h{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;justify-content:space-between;margin-top:18px}
@@ -230,6 +231,36 @@ legend{font-weight:700;padding:0 6px}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted);margin-top:14px}
 .key span{display:flex;align-items:center;gap:6px}
 .key i{width:14px;height:14px;border-radius:3px;display:inline-block;font-style:normal}
+
+/* deltas */
+.deltas{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
+.dchip{display:inline-flex;align-items:baseline;gap:7px;font-size:13px;line-height:1.3;border:1px solid var(--rule);border-radius:999px;padding:4px 11px}
+.dchip .k{color:var(--muted);white-space:nowrap}
+.dchip .v{font-weight:700;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+.dchip.up .v{color:var(--good-ink)}
+.dchip.fl .v{color:var(--muted)}
+.deltas-none{font-size:13px;color:var(--muted);margin-top:6px}
+
+/* empty state and sample */
+.why{font-size:15px;color:var(--muted);max-width:68ch}
+.sample{position:relative;border:2px dashed var(--rule);border-radius:12px;padding:16px clamp(12px,2vw,20px) 20px}
+.sample>*+*{margin-top:16px}
+.sample-b{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between}
+.sample-b h3{font-size:20px}
+.sample-b p{margin-top:6px;font-size:15px;max-width:62ch}
+.sample-tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-rule);border-radius:999px;padding:3px 10px;margin-right:8px;vertical-align:middle;font-family:system-ui,sans-serif}
+.sample .wm{position:absolute;inset:0;z-index:2;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+.sample .wm span{font-family:ui-serif,Georgia,serif;font-weight:700;font-size:clamp(34px,7vw,64px);line-height:1;color:var(--ink);opacity:.05;transform:rotate(-16deg);white-space:nowrap;letter-spacing:.04em}
+@media(max-width:640px){.sample .wm{display:none}}
+.minit .panel-h{margin-top:14px}
+.minit .panel-h h5{font-family:ui-serif,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,Cambria,"Times New Roman",serif;font-weight:600;font-size:16px;line-height:1.1;margin:0;color:var(--ac)}
+.minit{position:relative;margin-top:8px}
+.minit svg{display:block;max-width:100%;overflow:visible}
+.minit .tick{font-size:11px;fill:var(--muted)}
+.minit .goodlab{font-size:11px;fill:var(--good-ink)}
+.minit .bandlab{font-size:11px;fill:var(--muted)}
+.minit .lab{font-size:13px;font-weight:700;fill:var(--ac)}
+.minit .axis text{font-size:12px;fill:var(--muted)}
 
 /* data view */
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.4vw,32px)}
@@ -1256,7 +1287,7 @@ function ChangeText({c}){
   return h('span', null, h('span', {className:'arrow', 'aria-hidden':'true'}, '◆'), `Unchanged since ${fmtShort(c.prev.date)}`);
 }
 
-function AgencyCard({a, rows, today}){
+function AgencyCard({a, rows, today, level}){
   const scored = rows.filter(r => !r.skipped);
   const latest = scored[scored.length - 1], prev = scored[scored.length - 2], lastAny = rows[rows.length - 1];
   const scale = latest ? latest.scale : a.scales[0];
@@ -1264,7 +1295,7 @@ function AgencyCard({a, rows, today}){
   const c = latest ? compare(latest, prev || null) : null;
   const age = latest ? dayNum(today) - dayNum(latest.date) : null;
   return h('article', {className:'card', style:{'--ac':`var(--${a.id})`}, 'aria-labelledby':`card-${a.id}`},
-    h('div', {className:'card-h'}, h('h3', {id:`card-${a.id}`}, a.name), h('span', {className:'via'}, a.id === 'experian' ? 'read on Experian' : `read on ${a.provider}`)),
+    h('div', {className:'card-h'}, h(level || 'h3', {id:`card-${a.id}`}, a.name), h('span', {className:'via'}, a.id === 'experian' ? 'read on Experian' : `read on ${a.provider}`)),
     h(Gauge, {agency:a.id, scale, score: latest ? latest.score : null}),
     latest ? h(Frag, null,
       h('p', {className:'score'}, h('span', {className:'num'}, nf(latest.score)), h('span', {className:'of'}, `/ ${nf(latest.scale)}`)),
@@ -1282,6 +1313,84 @@ function niceTicks(lo, hi){
   const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || raw;
   const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v));
   return out;
+}
+
+/* Band shading and cut-off lines for one agency's own scale. Drawn behind the line. */
+function bandLayers(agency, scale, y0, y1, Y, ml, pw, labels){
+  const bands = bandsFor(agency, scale) || [];
+  const fills = [], rules = [], floor = Y(y0);
+  bands.forEach((b, i) => {
+    const lo = Math.max(b[0], y0), hi = Math.min(b[1] + 1, y1);
+    const top = i === bands.length - 1;
+    if (hi > lo){
+      const yT = Y(hi), yB = Y(lo), hgt = yB - yT;
+      if (hgt > 0.5){
+        if (top) fills.push(h('rect', {key:'bf' + i, x:ml, y:yT, width:pw, height:hgt, fill:'var(--good)'}));
+        else if (i % 2 === 1) fills.push(h('rect', {key:'bf' + i, x:ml, y:yT, width:pw, height:hgt, fill:'var(--panel)'}));
+        if (labels && hgt > 22 && yT + 13 <= floor - 3) fills.push(h('text', {key:'bl' + i, x:ml + 7, y:yT + 13, className: top ? 'goodlab' : 'bandlab'}, b[2]));
+      }
+    }
+    if (i > 0 && b[0] > y0 && b[0] < y1)
+      rules.push(h('line', {key:'bc' + i, x1:ml, x2:ml + pw, y1:Y(b[0]), y2:Y(b[0]), stroke:'var(--muted)', strokeWidth:1, strokeDasharray:'2 4', opacity:0.55}));
+  });
+  return fills.concat(rules);
+}
+const bandCutoffs = (agency, scale, y0, y1) => (bandsFor(agency, scale) || []).filter((b, i) => i > 0 && b[0] > y0 && b[0] < y1).map(b => b[0]);
+
+/* ---------- deltas ---------- */
+/* rows: that agency's scored readings on one scale, oldest first. */
+function deltaSet(rows){
+  const n = rows.length;
+  if (n < 2) return [];
+  const last = rows[n - 1], out = [];
+  const add = (key, i) => {
+    if (i < 0 || i >= n - 1 || out.some(c => c.i === i)) return;
+    out.push({key, i, from: rows[i], days: dayNum(last.date) - dayNum(rows[i].date), d: last.score - rows[i].score});
+  };
+  add('prev', n - 2);
+  let best = -1, bd = Infinity;
+  const target = dayNum(last.date) - 28;
+  for (let i = 0; i < n - 1; i++){ const dd = Math.abs(dayNum(rows[i].date) - target); if (dd < bd){ bd = dd; best = i; } }
+  add('four', best);
+  return out;
+}
+const spanWords = days => {
+  const w = Math.round(days / 7);
+  return w >= 2 ? `${w} weeks` : days === 7 ? '1 week' : plural(days, 'day');
+};
+const chipLabel = (c, first) => (first && c.days >= 5 && c.days <= 10 ? 'Δ this week' : 'Δ ' + spanWords(c.days));
+
+function DeltaChips({agency, scale, rows}){
+  if (!rows.length) return null;
+  const chips = deltaSet(rows);
+  if (!chips.length) return h('p', {className:'deltas-none'}, 'First reading, so there’s no change to compare yet.');
+  const last = rows[rows.length - 1];
+  return h('div', {className:'deltas'}, chips.map((c, i) => {
+    const lab = chipLabel(c, i === 0);
+    const cls = c.d > 0 ? 'up' : c.d < 0 ? 'dn' : 'fl';
+    const glyph = c.d > 0 ? '▲' : c.d < 0 ? '▼' : '◆';
+    const val = c.d === 0 ? 'no change' : `${c.d > 0 ? '+' : '−'}${nf(Math.abs(c.d))}`;
+    const words = c.d === 0 ? 'no change' : `${c.d > 0 ? 'up' : 'down'} ${plural(Math.abs(c.d), 'point')}`;
+    return h('span', {key:c.key, className:'dchip ' + cls},
+      h('span', {className:'sr-only'},
+        `${AG[agency].name}, change over ${spanWords(c.days)}: ${words}, from ${nf(c.from.score)} on ${fmtFull(c.from.date)} to ${nf(last.score)} on ${fmtFull(last.date)}.`),
+      h('span', {className:'k', 'aria-hidden':'true'}, lab),
+      h('span', {className:'v', 'aria-hidden':'true'}, h('span', {className:'arrow'}, glyph), val));
+  }));
+}
+
+function useBoxWidth(){
+  const box = useRef(null);
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const measure = () => setW(Math.floor(el.clientWidth));
+    measure();
+    if (typeof ResizeObserver === 'undefined'){ window.addEventListener('resize', measure); return () => window.removeEventListener('resize', measure); }
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [box, w];
 }
 
 const PAGE = 60;
@@ -1800,13 +1909,8 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
     if (y1 - y0 < 10){ y0 = Math.max(0, y1 - 10); y1 = Math.min(s.scale, y0 + 10); }
     const Y = v => mt + (1 - (v - y0) / (y1 - y0)) * ph;
     pts.forEach(pt => { pt.y = Y(pt.score); });
-    const bands = bandsFor(s.a.id, s.scale) || [];
-    const top = bands[bands.length - 1];
-    let bandRect = null;
-    if (top && top[1] >= y0 && top[0] <= y1){
-      const yT = Y(Math.min(top[1], y1)), yB = Y(Math.max(top[0], y0));
-      bandRect = {y:yT, h:Math.max(0, yB - yT), name:top[2]};
-    }
+    const layers = bandLayers(s.a.id, s.scale, y0, y1, Y, ml, pw, !narrow);
+    const cuts = bandCutoffs(s.a.id, s.scale, y0, y1);
     let dstr = '';
     pts.forEach((pt, i) => { dstr += i ? ` L${pt.x.toFixed(1)} ${pts[i - 1].y.toFixed(1)} L${pt.x.toFixed(1)} ${pt.y.toFixed(1)}` : `M${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`; });
     const marks = pts.filter(pt => !pt.carry);
@@ -1814,7 +1918,7 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
     const last = marks[marks.length - 1] || pts[pts.length - 1];
     const lastBand = bandOf(s.a.id, s.scale, last.score);
     const ticks = narrow ? [y0, y1].map(v => Math.round(v)) : niceTicks(y0, y1);
-    const desc = `${s.a.name}: ${plural(inRange.length, 'reading')} on a 0 to ${nf(s.scale)} scale${inRange.length ? `, from ${fmtFull(inRange[0].date)} to ${fmtFull(inRange[inRange.length - 1].date)}` : ''}. Latest ${nf(last.score)}, ${lastBand ? lastBand.name : ''}. Lowest ${nf(lo)}, highest ${nf(hi)}.`;
+    const desc = `${s.a.name}: ${plural(inRange.length, 'reading')} on a 0 to ${nf(s.scale)} scale${inRange.length ? `, from ${fmtFull(inRange[0].date)} to ${fmtFull(inRange[inRange.length - 1].date)}` : ''}. Latest ${nf(last.score)}, ${lastBand ? lastBand.name : ''}. Lowest ${nf(lo)}, highest ${nf(hi)}.${cuts.length ? ` Band cut-offs shown at ${cuts.map(nf).join(' and ')}.` : ''}`;
     const hv = hover && hover.id === s.a.id && hover.i < pts.length ? hover.i : null;
     const pickAt = (clientX, el, kbd) => {
       const rect = el.getBoundingClientRect();
@@ -1844,8 +1948,7 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
       onPointerDown:e => pickAt(e.clientX, e.currentTarget, false),
       onPointerLeave:clear},
       h('title', {id:`hd-${s.a.id}`}, desc + ' Use the arrow keys to read each point.'),
-      bandRect && bandRect.h > 1 && h('rect', {x:ml, y:bandRect.y, width:pw, height:bandRect.h, fill:'var(--good)'}),
-      bandRect && bandRect.h > 15 && !narrow && h('text', {x:ml + 8, y:bandRect.y + 14, className:'goodlab'}, `${bandRect.name} band`),
+      layers,
       eventRects,
       ticks.map(t => h('g', {key:t},
         h('line', {x1:ml, x2:ml + pw, y1:Y(t), y2:Y(t), stroke:'var(--rule)', strokeWidth:1}),
@@ -1897,7 +2000,7 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
       h('h3', {id:'sh-h'}, 'Score history'),
       avail.length > 1 && h('div', {className:'ranges', role:'group', 'aria-label':'Period shown'},
         avail.map(r => h('button', {key:r.k, type:'button', 'aria-pressed': r.k === sel.k, onClick:() => setRange(r.k)}, r.l)))),
-    h('p', {className:'hint', style:{marginTop:'-6px'}}, 'Each agency on its own scale. The three lines can’t be compared with one another.'),
+    h('p', {className:'hint', style:{marginTop:'-6px'}}, 'Each agency on its own scale, with its own bands shaded behind the line. The three lines can’t be compared with one another.'),
     h('div', {className:'hist', ref:box},
       stripH > 0 && h('div', {className:'evstrip', style:{height:stripH + 'px'}, 'aria-hidden':'true'},
         evs.map(v => h('span', {key:v.e.id, className:'evlabel', style:{left:Math.max(0, Math.min(v.x0, Math.max(0, w - 170))) + 'px', top:(v.row * 34) + 'px'}}, v.e.label))),
@@ -1910,12 +2013,14 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
             h('h4', null, `${s.a.name} (${s.a.site}) · 0–${nf(s.scale)} scale`),
             latest && h('span', {className:'now'}, `${nf(latest.score)} · ${lb ? lb.name : ''}`)),
           s.older > 0 && h('p', {className:'panel-note'}, `${plural(s.older, 'earlier reading')} on a different scale ${s.older === 1 ? 'is' : 'are'} not plotted, because the scales can’t be compared.`),
+          h(DeltaChips, {agency:s.a.id, scale:s.scale, rows:s.rows}),
           pn ? h('div', {className:'panelwrap'}, pn.svg, pn.tip) : h('div', {style:{height:PH + 'px'}}),
           pn && pn.live && h('p', {className:'sr-only', role:'status'}, pn.live));
       }),
       w > 0 && axis),
     h('div', {className:'key'},
       h('span', null, h('i', {style:{background:'var(--good)'}}), 'Top band'),
+      h('span', null, h('i', {style:{height:0, borderTop:'1px dashed var(--muted)', borderRadius:0}}), 'Band cut-off'),
       evs.length > 0 && h('span', null, h('i', {style:{background:'var(--event-bg)', borderLeft:'3px solid var(--event)'}}), 'Your timeline notes'),
       h('span', null, 'Each dot is one reading. The line holds a score until the next reading.'),
       skippedCount > 0 && h('span', null, `${plural(skippedCount, 'skipped week')} not shown.`)),
@@ -1927,6 +2032,116 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
         h('span', null, h('strong', null, e.label), h('span', {className:'when'}, ' · ', e.end && e.end !== e.start ? `${fmtFull(e.start)} to ${fmtFull(e.end)}` : fmtFull(e.start))),
         h('button', {className:'btn danger', onClick:() => onDeleteEvent(e), 'aria-label':`Delete timeline note: ${e.label}`}, 'Delete')))),
       h('details', {style:{marginTop:'14px'}}, h('summary', null, 'Add a timeline note'), h(EventForm, {onAdd:onAddEvent}))));
+}
+
+/* ---------- empty state and sample ---------- */
+const WHY_WEEKLY = 'ClearScore and Credit Karma refresh weekly, and a free Experian account about every 30 days when you log in, so a weekly check picks up each new number soon after it appears.';
+
+/* Invented readings, held in memory only, never saved. Different bands on each scale. */
+const SAMPLE_TRACKS = {
+  experian: [852, 857, 864, 871, 880, 897, 915, 928, 942],
+  transunion: [571, 574, 579, 577, 583, 588, 592, 590, 596],
+  equifax: [688, 694, 701, 699, 712, 720, 727, 736, 748]
+};
+function sampleData(today){
+  let end = today;
+  for (let i = 0; i < 7 && dow(end) !== 5; i++) end = addDays(end, -1);
+  const readings = [];
+  AGENCIES.forEach(a => {
+    const t = SAMPLE_TRACKS[a.id] || [], n = t.length;
+    t.forEach((score, i) => readings.push({
+      id:`sample-${a.id}-${i}`, agency:a.id, date: addDays(end, -7 * (n - 1 - i)), scale: a.scales[0], score,
+      lastUpdated:'', alerts:null, utilisation:null, hardSearch:null, hsNote:'', notes:'', skipped:false
+    }));
+  });
+  return {readings: sortReadings(readings), events:[{id:'sample-ev-1', start: addDays(end, -35), end:'', label:'Example note: moved house'}]};
+}
+
+function MiniTrend({series, events}){
+  const [box, w] = useBoxWidth();
+  const dated = series.filter(s => s.rows.length);
+  if (!dated.length) return null;
+  const d0 = dated.map(s => s.rows[0].date).reduce((m, x) => (x < m ? x : m));
+  const d1 = dated.map(s => s.rows[s.rows.length - 1].date).reduce((m, x) => (x > m ? x : m));
+  const dspan = dayNum(d1) - dayNum(d0);
+  const narrow = w < 560;
+  const ml = narrow ? 38 : 52, mr = narrow ? 14 : 70, PH = narrow ? 96 : 112, mt = 10, mb = 10;
+  const pw = Math.max(40, w - ml - mr), ph = PH - mt - mb;
+  const X = iso => (dspan <= 0 ? ml + pw / 2 : ml + (dayNum(iso) - dayNum(d0)) / dspan * pw);
+
+  const evs = (events || []).map(e => {
+    const es = e.start < d0 ? d0 : e.start, ee = ((e.end || e.start) > d1) ? d1 : (e.end || e.start);
+    if (ee < d0 || es > d1) return null;
+    const x0 = X(es);
+    return {e, x0, x1: Math.max(X(ee), x0 + 3)};
+  }).filter(Boolean);
+
+  const panel = s => {
+    const pts = s.rows.map(r => ({x:X(r.date), score:r.score, r}));
+    const scores = pts.map(p => p.score);
+    const lo = Math.min.apply(null, scores), hi = Math.max.apply(null, scores);
+    const padv = Math.max((hi - lo) * 0.3, s.scale * 0.025, 2);
+    let y0 = Math.max(0, Math.round(lo - padv)), y1 = Math.min(s.scale, Math.round(hi + padv));
+    if (y1 - y0 < 10){ y0 = Math.max(0, y1 - 10); y1 = Math.min(s.scale, y0 + 10); }
+    const Y = v => mt + (1 - (v - y0) / (y1 - y0)) * ph;
+    pts.forEach(p => { p.y = Y(p.score); });
+    let dstr = '';
+    pts.forEach((p, i) => { dstr += i ? ` L${p.x.toFixed(1)} ${pts[i - 1].y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}` : `M${p.x.toFixed(1)} ${p.y.toFixed(1)}`; });
+    const last = pts[pts.length - 1];
+    const lb = bandOf(s.a.id, s.scale, last.score);
+    const cuts = bandCutoffs(s.a.id, s.scale, y0, y1);
+    const desc = `${s.a.name}: ${plural(s.rows.length, 'reading')} on a 0 to ${nf(s.scale)} scale, from ${fmtFull(s.rows[0].date)} to ${fmtFull(last.r.date)}. Latest ${nf(last.score)}${lb ? ', ' + lb.name : ''}. Lowest ${nf(lo)}, highest ${nf(hi)}.${cuts.length ? ` Band cut-offs shown at ${cuts.map(nf).join(' and ')}.` : ''}`;
+    return h('svg', {width:w, height:PH, viewBox:`0 0 ${w} ${PH}`, role:'img', 'aria-label':desc},
+      bandLayers(s.a.id, s.scale, y0, y1, Y, ml, pw, !narrow),
+      evs.map(v => h('rect', {key:v.e.id, x:v.x0, y:0, width:Math.max(2.5, v.x1 - v.x0), height:PH, fill:'var(--event-bg)'})),
+      [y0, y1].map(t => h('g', {key:t},
+        h('line', {x1:ml, x2:ml + pw, y1:Y(t), y2:Y(t), stroke:'var(--rule)', strokeWidth:1}),
+        h('text', {x:ml - 7, y:Y(t) + 4, textAnchor:'end', className:'tick'}, nf(t)))),
+      h('path', {d:dstr, fill:'none', stroke:'var(--ac)', strokeWidth:2.2, strokeLinejoin:'round', strokeLinecap:'round'}),
+      pts.map((p, i) => h('circle', {key:i, cx:p.x, cy:p.y, r:2.6, fill:'var(--bg)', stroke:'var(--ac)', strokeWidth:1.6})),
+      h('circle', {cx:last.x, cy:last.y, r:4.6, fill:'var(--ac)'}),
+      !narrow && h('text', {x:last.x + 10, y:Math.min(Math.max(last.y + 5, mt + 10), PH - 6), className:'lab'}, nf(last.score)));
+  };
+
+  const stripH = evs.length ? 26 : 0;
+  return h('div', {className:'minit', ref:box},
+    stripH > 0 && h('div', {className:'evstrip', style:{height:stripH + 'px'}, 'aria-hidden':'true'},
+      evs.map(v => h('span', {key:v.e.id, className:'evlabel', style:{left:Math.max(0, Math.min(v.x0, Math.max(0, w - 180))) + 'px', top:'0px'}}, v.e.label))),
+    dated.map(s => {
+      const latest = s.rows[s.rows.length - 1];
+      const lb = bandOf(s.a.id, s.scale, latest.score);
+      return h('section', {key:s.a.id, style:{'--ac':`var(--${s.a.id})`}, 'aria-label':`${s.a.name} example score history`},
+        h('div', {className:'panel-h'},
+          h('h5', null, `${s.a.name} · 0–${nf(s.scale)} scale`),
+          h('span', {className:'now'}, `${nf(latest.score)} · ${lb ? lb.name : ''}`)),
+        h(DeltaChips, {agency:s.a.id, scale:s.scale, rows:s.rows}),
+        w > 0 ? panel(s) : h('div', {style:{height:PH + 'px'}}));
+    }),
+    w > 0 && h('svg', {width:w, height:26, viewBox:`0 0 ${w} 26`, 'aria-hidden':'true', className:'axis'},
+      h('line', {x1:ml, x2:ml + pw, y1:1, y2:1, stroke:'var(--muted)', strokeWidth:1}),
+      monthTicks(d0, d1, pw).map(t => h('text', {key:t.iso, x:X(t.iso), y:18, textAnchor:'middle'}, t.label))));
+}
+
+function SampleBlock({today, onHide, onStart}){
+  const sample = useMemo(() => sampleData(today), [today]);
+  const rowsBy = byAgency(sample.readings);
+  const series = AGENCIES.map(a => {
+    const rows = rowsBy[a.id];
+    return {a, scale: rows.length ? rows[rows.length - 1].scale : a.scales[0], rows};
+  });
+  return h('section', {className:'sample', 'aria-labelledby':'sample-h'},
+    h('div', {className:'wm', 'aria-hidden':'true'}, h('span', null, 'Sample data')),
+    h('div', {className:'sample-b'},
+      h('div', null,
+        h('h3', {id:'sample-h'}, h('span', {className:'sample-tag'}, 'Example'), 'What this looks like once you have a few weeks of readings'),
+        h('p', {className:'muted'}, 'Sample data — not yours. These numbers are invented, so you can see the dials and the charts before you start. Nothing here is saved, and it all goes as soon as you save your first real reading.')),
+      h('button', {className:'btn ghost', onClick:onHide}, 'Hide the example')),
+    h('div', {className:'cards'}, AGENCIES.map(a => h(AgencyCard, {key:a.id, a, rows:rowsBy[a.id], today, level:'h4'}))),
+    h('section', {className:'sh', 'aria-labelledby':'sample-sh-h'},
+      h('h4', {id:'sample-sh-h', style:{marginBottom:'6px'}}, 'Score history'),
+      h('p', {className:'hint', style:{marginTop:'0'}}, 'Each agency on its own scale, with its own bands shaded behind the line. The three lines can’t be compared with one another. The shaded column is an example timeline note.'),
+      h(MiniTrend, {series, events:sample.events})),
+    h('div', {className:'row'}, h('button', {className:'btn', onClick:onStart}, 'Start your first check')));
 }
 
 /* ---------- App ---------- */
@@ -1967,6 +2182,8 @@ function App(){
   const [lockTrouble, setLockTrouble] = useState(() => boot.kind !== 'enc' && bootMeta.locked === true);
   const [lockOffNotice, setLockOffNotice] = useState(false);
   const [view, setView] = useState('dashboard');
+  const [sampleHidden, setSampleHidden] = useState(false);
+  const everSaved = useRef(false);
   const [wiz, setWiz] = useState(freshWiz);
   const [today, setToday] = useState(todayISO());
   const [caps, setCaps] = useCapabilities();
@@ -2457,6 +2674,8 @@ function App(){
 
   /* views */
   const agencyRows = byAgency(data.readings);
+  if (data.readings.length > 0) everSaved.current = true;
+  const showSample = data.readings.length === 0 && !everSaved.current && !sampleHidden && !locked && !lockTrouble;
   const nav = [['dashboard', 'Dashboard'], ['check', 'Weekly check'], ['history', 'All readings'], ['data', 'Reminders & data'], ['about', 'About']];
 
   let content;
@@ -2584,14 +2803,18 @@ function App(){
           h('h2', {id:'due-h', ref:viewHead, tabIndex:-1}, due.isDue && h('span', {className:'tag'}, 'Due'), dueHeadline(due)),
           h('p', {className:'muted'}, due.diff < 0 ? `It was due on ${fmtLong(due.due)}. ` : '', `Checks are on ${DAYS[data.settings.checkDay]}s, at least 5 days apart.`)),
         h('button', {className:'btn big', onClick:startCheck}, 'Start weekly check')),
+      (data.readings.length === 0 || due.isDue) && h('p', {className:'why'}, WHY_WEEKLY),
       data.readings.length === 0 && h('section', {className:'nudge', 'aria-labelledby':'restore-h'},
         h('h3', {id:'restore-h'}, 'Have a backup?'),
         h('p', null, 'There’s nothing stored here yet. If you kept a backup from this app before, restore it now and your history comes back.'),
         h('div', {className:'row'},
           h('button', {className:'btn sec', onClick:() => go('data')}, 'Restore from backup'),
           h('button', {className:'btn ghost', onClick:startCheck}, 'Start fresh with this week’s check'))),
-      h('div', {className:'cards'}, AGENCIES.map(a => h(AgencyCard, {key:a.id, a, rows:agencyRows[a.id], today}))),
-      h(ScoreHistory, {data, today, onAddEvent:addEvent, onDeleteEvent:ev => setDialog({type:'deleteEvent', ev})}),
+      showSample ? h(SampleBlock, {today, onHide:() => setSampleHidden(true), onStart:startCheck}) : h(Frag, null,
+        h('section', {'aria-labelledby':'now-h'},
+          h('h3', {id:'now-h', style:{marginBottom:'14px'}}, 'Where you are now'),
+          h('div', {className:'cards'}, AGENCIES.map(a => h(AgencyCard, {key:a.id, a, rows:agencyRows[a.id], today, level:'h4'})))),
+        h(ScoreHistory, {data, today, onAddEvent:addEvent, onDeleteEvent:ev => setDialog({type:'deleteEvent', ev})})),
       data.readings.length > 0 && h('div', {className:'row'},
         h('button', {className:'btn ghost', onClick:() => go('history')}, `See all ${plural(data.readings.length, 'reading')}`))
     );
