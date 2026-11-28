@@ -4,7 +4,9 @@
 
 ## For AI assistants: weekly check
 
-Quick-entry screen: https://martinbrose.github.io/uk-credit-score-tracker/#agent
+If the page offers WebMCP tools (get_status, get_history, record_check), use them: call get_status, ask the user for all three scores in one message, then call record_check. The user confirms each save on the page. The tools exist only when the user has switched them on and the tracker is unlocked.
+
+Otherwise use the quick-entry screen: https://martinbrose.github.io/uk-credit-score-tracker/#agent
 
 1. Open it in the user's browser and read it as text. Don't take screenshots or fetch the page source (about 300 KB).
 2. If it says Locked, ask the user to unlock it in the full tracker, then open the #agent address again without reloading. Never ask for the passphrase.

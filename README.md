@@ -60,6 +60,8 @@ It's one small screen: when the check is due, the latest scores with their week 
 
 Instructions for assistants are in [`llms.txt`](llms.txt). A check through this screen reads about 300 tokens of page text, against about 2,000 through the normal pages.
 
+**Tools for your browser's built-in assistant (WebMCP).** Browsers that support [WebMCP](https://webmachinelearning.github.io/webmcp) let a page offer its own tools to the browser's assistant. Under **Reminders & data → AI assistants** you can switch on three: `get_status` (due date, latest scores and changes), `get_history` (recent weeks as CSV) and, if you allow saving, `record_check`. Every save shows you a confirmation on the page first, and nothing is saved if you don't confirm within two minutes. The tools are off by default, off whenever the tracker is locked, and never include your notes. WebMCP is still a draft: Chrome is testing it behind a flag.
+
 - **What the assistant reads goes to its provider.** The page itself still sends nothing, but anything your assistant reads is sent to the AI service behind it.
 - **The lock stays with you.** If the passphrase lock is on, the screen shows only "Locked" until you unlock it yourself in the full tracker. No assistant should ever ask you for the passphrase.
 - **Same data as this website.** The assistant sees the readings stored for this site in this browser. Readings kept in the Claude version or the desktop app are separate; export them and import them here if you want an assistant to use them.

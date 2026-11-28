@@ -715,7 +715,7 @@ function dueHeadline(due){
 }
 
 /* ---------- data ---------- */
-const DEFAULT_SETTINGS = {checkDay:5, persistAsked:false};
+const DEFAULT_SETTINGS = {checkDay:5, persistAsked:false, agentAccess:'off'};
 const freshData = () => ({v:1, readings:[], events:[], settings:{...DEFAULT_SETTINGS}, lastExport:null, lastNotified:null});
 const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
 const sortReadings = rs => [...rs].sort((a, b) => a.date.localeCompare(b.date) || AG[a.agency].idx - AG[b.agency].idx);
@@ -752,7 +752,8 @@ function normaliseData(d){
     v:1,
     readings: sortReadings((Array.isArray(d.readings) ? d.readings : []).map(cleanReading).filter(Boolean)),
     events: sortEvents((Array.isArray(d.events) ? d.events : []).map(cleanEvent).filter(Boolean)),
-    settings: {checkDay: Number.isInteger(s.checkDay) && s.checkDay >= 0 && s.checkDay <= 6 ? s.checkDay : 5, persistAsked: s.persistAsked === true},
+    settings: {checkDay: Number.isInteger(s.checkDay) && s.checkDay >= 0 && s.checkDay <= 6 ? s.checkDay : 5, persistAsked: s.persistAsked === true,
+      agentAccess: s.agentAccess === 'read' || s.agentAccess === 'write' ? s.agentAccess : 'off'},
     lastExport: validISO(d.lastExport) ? d.lastExport : null,
     lastNotified: validISO(d.lastNotified) ? d.lastNotified : null
   };
@@ -2122,6 +2123,26 @@ function agentHistory(readings, n){
   })));
 }
 
+/* CSV for the get_history tool: newest first, plain integers, no thousands separators. */
+function agentHistoryCSV(readings, n){
+  const dates = [...new Set(readings.map(r => r.date))].sort().reverse().slice(0, n);
+  const rows = dates.map(d => [d].concat(AGENCIES.map(a => {
+    const r = readings.find(x => x.date === d && x.agency === a.id);
+    if (!r) return '';
+    if (r.skipped) return 'skipped';
+    return r.scale === a.scales[0] ? String(r.score) : `${r.score} of ${r.scale}`;
+  })).join(','));
+  return rows.length ? 'date,experian,transunion,equifax\n' + rows.join('\n') + '\nEmpty: no reading. "of 999": old-scale score.' : 'No readings yet.';
+}
+
+/* WebMCP: tools a browser's built-in assistant can call. Only registered when the user turns them on. */
+const isFramed = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+const webmcp = () => {
+  const mc = typeof document !== 'undefined' ? document.modelContext : null;
+  return mc && typeof mc.registerTool === 'function' && !isFramed() ? mc : null;
+};
+const TOOL_NOTE = ' Each agency has its own scale: never compare scores across agencies. Not financial advice.';
+
 function AgentView({data, today, lockState, headRef, onRecord, onUndo, saved, needsBackup}){
   const [errs, setErrs] = useState([]);
   const [showHist, setShowHist] = useState(false);
@@ -2315,6 +2336,10 @@ function App(){
   const [lockOffNotice, setLockOffNotice] = useState(false);
   const [view, setView] = useState(() => (location.hash === '#agent' ? 'agent' : 'dashboard'));
   const [agentSaved, setAgentSaved] = useState(null);
+  const [agentAsk, setAgentAsk] = useState(null);
+  const askRef = useRef(null);
+  const agentRef = useRef({});
+  const [mcOK] = useState(() => !!webmcp());
   const [sampleHidden, setSampleHidden] = useState(false);
   const everSaved = useRef(false);
   const [wiz, setWiz] = useState(freshWiz);
@@ -2386,6 +2411,43 @@ function App(){
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  const access = data.settings.agentAccess;
+  useEffect(() => {
+    const mc = webmcp();
+    if (!mc || access === 'off' || locked || lockTrouble) return;
+    const ctl = new AbortController();
+    const reg = t => { try { const p = mc.registerTool(t, {signal:ctl.signal}); if (p && p.catch) p.catch(() => {}); } catch (e) { /* unsupported or duplicate */ } };
+    const none = {type:'object', properties:{}};
+    reg({name:'get_status', title:'Credit check status',
+      description:'Is the weekly UK credit score check due; latest Experian, TransUnion and Equifax scores with bands and changes over 1 and 4 weeks.',
+      inputSchema:none, annotations:{readOnlyHint:true},
+      execute: async () => { const r = agentRef.current; return agentStatus(r.data, r.today, null).text + ' ' + agentChanges(r.data, null).text; }});
+    reg({name:'get_history', title:'Credit score history',
+      description:'Scores for the last N check dates (default 12), newest first, as CSV.',
+      inputSchema:{type:'object', properties:{weeks:{type:'integer', minimum:1, maximum:52}}}, annotations:{readOnlyHint:true},
+      execute: async inp => {
+        const n = Math.min(52, Math.max(1, parseInt(inp && inp.weeks, 10) || 12));
+        return agentHistoryCSV(agentRef.current.data.readings, n) + '\n' + TOOL_NOTE.trim();
+      }});
+    if (access === 'write') reg({name:'record_check', title:'Save this week’s credit scores',
+      description:'Save today’s scores. Ask the user for all three in one message first; omit any they skip. The user confirms on the page. Never sign in to a provider.',
+      inputSchema:{type:'object', properties:{
+        experian:{type:'integer', minimum:0, maximum:1250}, transunion:{type:'integer', minimum:0, maximum:710}, equifax:{type:'integer', minimum:0, maximum:1000}}},
+      annotations:{consequentialHint:true},
+      execute: async (inp, opts) => {
+        const r = agentRef.current, vals = {};
+        AGENCIES.forEach(a => { vals[a.id] = inp && inp[a.id] != null ? inp[a.id] : ''; });
+        const chk = agentRecord(vals, r.today);
+        if (!chk.ok) return 'Not saved. ' + chk.errors.join(' ');
+        const ans = await r.ask(chk, opts && opts.signal);
+        if (ans !== true) return ({busy:'Not saved: another save is waiting for the user.', timeout:'Not saved: the user didn’t confirm on the page within 2 minutes.',
+          cancel:'Not saved: the tracker locked or the tools were switched off before the user confirmed.'})[ans] || 'Not saved: the user chose not to save.';
+        const res = agentRef.current.save(vals);
+        if (!res.ok) return 'Not saved. ' + res.errors.join(' ');
+        return agentChanges(res.next, res.date).text;
+      }});
+    return () => { ctl.abort(); if (askRef.current) askRef.current('cancel'); };
+  }, [access, locked, lockTrouble]);
 
   const announce = useCallback(msg => {
     setToast(''); clearTimeout(toastTimer.current);
@@ -2443,15 +2505,16 @@ function App(){
     setData(next);
     requestPersist();
     runBackup(next);
+    return next;
   };
   const agentSave = vals => {
     if (locked || lockTrouble) return {ok:false, errors:['Locked. Unlock it in the full tracker first.']};
     const res = agentRecord(vals, today);
     if (!res.ok) return res;
     const prev = dataRef.current.readings.filter(r => r.date === res.date);
-    saveCheck(res.rows, res.date);
+    const next = saveCheck(res.rows, res.date);
     setAgentSaved({date:res.date, prev});
-    return res;
+    return {...res, next};
   };
   const agentUndo = () => {
     if (!agentSaved) return;
@@ -2459,9 +2522,25 @@ function App(){
     setAgentSaved(null);
     announce('Last entry undone.');
   };
+  const askAgent = (chk, signal) => new Promise(resolve => {
+    if (askRef.current){ resolve('busy'); return; }
+    let done = false;
+    const finish = v => {
+      if (done) return; done = true;
+      clearTimeout(timer); askRef.current = null; setAgentAsk(null);
+      if (v === true) announce('Saved from your assistant.');
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish('timeout'), 120000);
+    if (signal) signal.addEventListener('abort', () => finish('cancel'), {once:true});
+    askRef.current = finish;
+    setAgentAsk({rows:chk.rows, date:chk.date, replaces: dataRef.current.readings.some(r => r.date === chk.date), finish});
+  });
+  agentRef.current = {data, today, ask:askAgent, save:agentSave};
 
   const doLock = useCallback(() => {
     if (!lockRef.current.on || lockRef.current.locked) return;
+    if (askRef.current) askRef.current('cancel');
     setMeta(metaOf(dataRef.current, true));
     setLock(l => ({...l, locked:true, key:null}));
     setData(freshData());
@@ -2921,6 +3000,20 @@ function App(){
                   h('p', {className:'hint'}, 'Turning the lock on encrypts them with a passphrase only you know. No part of this leaves your device, and a forgotten passphrase cannot be recovered.'),
                   h('div', {className:'row'}, h('button', {className:'btn', onClick:() => setDialog({type:'lockOn'})}, 'Lock with a passphrase')))),
         h('div', {className:'box'},
+          h('h3', {id:'ai-h'}, 'AI assistants'),
+          h('p', null, 'Any browser assistant can use the ', h('a', {href:'#agent'}, 'quick-entry screen'), ': you tell it your three scores and it types them in.'),
+          h('fieldset', {'aria-describedby':'ai-hint'},
+            h('legend', null, 'Tools for your browser’s built-in assistant'),
+            h('div', {className:'choices', style:{flexDirection:'column', alignItems:'flex-start', gap:'2px'}},
+              [['off', 'Off'], ['read', 'It can read my scores'], ['write', 'It can read and save them (I confirm each save)']].map(([v, l]) =>
+                h('label', {key:v, className:'choice'},
+                  h('input', {type:'radio', name:'ai-access', value:v, checked:access === v, onChange:() => setSettings({agentAccess:v})}), l)))),
+          h('p', {id:'ai-hint', className:'hint', style:{marginTop:'10px'}},
+            mcOK ? 'This browser supports these tools (WebMCP). '
+              : isFramed() ? 'Assistants can’t reach these tools in this embedded version; use the website version for them. '
+              : 'This browser doesn’t offer these tools yet. Chrome is testing them (WebMCP), so the setting will take effect once it does. ',
+            'Whatever the assistant reads goes to its AI provider. The tools are off whenever the tracker is locked, and they never include your notes.')),
+        h('div', {className:'box'},
           h('h3', null, 'Your data'),
           h('p', null, 'The browser version and the desktop app may keep separate copies of your data. Use Export and Import to move it between them.'),
           !storageOk && h('p', {className:'err'}, 'Your browser isn’t saving data here. Export before you close.'),
@@ -3036,6 +3129,17 @@ function App(){
           h('button', {type:'button', className:'btn ghost', onClick:() => { setDialog(null); setEditDraft(null); }}, 'Cancel'))));
   }
 
+  const dlgOut = agentAsk ? h(Dialog, {title:'Save these scores from your assistant?', onClose:() => agentAsk.finish(false), initialFocus:'#ai-no'},
+    h('p', null, `Your AI assistant wants to save this check for ${fmtLong(agentAsk.date)}:`),
+    h('ul', {className:'plain', style:{marginTop:'10px'}}, agentAsk.rows.map(r => {
+      const b = r.skipped ? null : bandOf(r.agency, r.scale, r.score);
+      return h('li', {key:r.agency}, h('strong', null, `${AG[r.agency].name}: `), r.skipped ? 'skipped' : `${nf(r.score)}${b ? ` (${b.name})` : ''}`);
+    })),
+    agentAsk.replaces && h('p', {className:'hint', style:{marginTop:'10px'}}, 'This replaces the check already saved for today.'),
+    h('div', {className:'row', style:{marginTop:'18px'}},
+      h('button', {className:'btn', onClick:() => agentAsk.finish(true)}, 'Save'),
+      h('button', {id:'ai-no', className:'btn ghost', onClick:() => agentAsk.finish(false)}, 'Don’t save'))) : dlg;
+
   if (view === 'agent') return h(Frag, null,
     !storageOk && h('div', {className:'banner-wrap'}, h('p', {className:'banner', role:'status'}, 'Your browser isn’t saving data here. Export before you close.')),
     h('main', {id:'main', className:'agmain'},
@@ -3043,7 +3147,7 @@ function App(){
         onRecord:agentSave, onUndo:agentUndo, saved:agentSaved, needsBackup})),
     h('div', {className:'toast', role:'status', 'aria-live':'polite'}, toast),
     h('div', {className:'sr-only', role:'alert', 'aria-live':'assertive'}, srAlert),
-    dlg);
+    dlgOut);
 
   return h(Frag, null,
     h('a', {className:'skip', href:'#main', onClick:e => { e.preventDefault(); const m = document.querySelector('main h2[tabindex]'); if (m) m.focus(); }}, 'Skip to content'),
@@ -3065,7 +3169,7 @@ function App(){
       h('span', null, 'Not financial advice.'))),
     h('div', {className:'toast', role:'status', 'aria-live':'polite'}, toast),
     h('div', {className:'sr-only', role:'alert', 'aria-live':'assertive'}, srAlert),
-    dlg
+    dlgOut
   );
 }
 
