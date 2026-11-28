@@ -241,6 +241,22 @@ legend{font-weight:700;padding:0 6px}
 .dchip.fl .v{color:var(--muted)}
 .deltas-none{font-size:13px;color:var(--muted);margin-top:6px}
 
+/* agent quick entry */
+body:has(.agmain){border-top:6px solid var(--mast)}
+.agmain{max-width:620px}
+.ag form .hint{margin-top:8px}
+.ag form .row{margin-top:14px}
+.ag form .err{margin-top:10px}
+.ag>*+*{margin-top:16px}
+.ag h1{font-size:28px}
+.ag-f{margin-top:14px}
+.ag-f input{max-width:220px;font-size:20px;font-variant-numeric:tabular-nums}
+.ag .err p+p{margin-top:4px}
+.ag details summary{cursor:pointer;font-weight:600}
+.ag details p{margin-top:8px}
+.ag-t{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+.ag-t th,.ag-t td{padding:4px 12px 4px 0;text-align:left;border-bottom:1px solid var(--rule)}
+
 /* empty state and sample */
 .why{font-size:15px;color:var(--muted);max-width:68ch}
 .sample{position:relative;border:2px dashed var(--rule);border-radius:12px;padding:16px clamp(12px,2vw,20px) 20px}
@@ -2034,6 +2050,122 @@ function ScoreHistory({data, today, onAddEvent, onDeleteEvent}){
       h('details', {style:{marginTop:'14px'}}, h('summary', null, 'Add a timeline note'), h(EventForm, {onAdd:onAddEvent}))));
 }
 
+/* ---------- agent tools ----------
+   Three small, pure functions shared by the #agent view (and later WebMCP):
+   agentStatus, agentRecord, agentChanges. Short text replies an assistant can pass on as written. */
+const AGENT_NOTE = 'Each agency uses its own scale, so don’t compare scores across agencies. Not financial advice.';
+const scoredOn = (readings, agency, scale) => readings.filter(r => r.agency === agency && !r.skipped && r.score != null && r.scale === scale);
+const signed = d => (d === 0 ? 'no change' : `${d > 0 ? '+' : '-'}${nf(Math.abs(d))}`);
+
+function agentStatus(data, today, lockState){
+  if (lockState) return {locked:true, text:'Locked. Ask the user to unlock it in the full tracker, then come back. Never ask for the passphrase.'};
+  const due = dueInfo(data.readings, data.settings.checkDay, today);
+  let text;
+  if (!due.last) text = 'No checks saved yet. Enter today’s scores below.';
+  else if (due.last === today) text = `Today’s check is saved. Saving again replaces it. Next check due ${fmtShort(due.due)}.`;
+  else if (due.isDue) text = `Check due${due.diff < 0 ? ` (overdue by ${plural(-due.diff, 'day')})` : ' today'}. Last check ${fmtShort(due.last)}.`;
+  else text = `Not due until ${fmtShort(due.due)}. Last check ${fmtShort(due.last)}. Saving today adds an extra check.`;
+  return {locked:false, due:due.isDue, last_check:due.last || null, next_due:due.due, text};
+}
+
+/* vals: {experian, transunion, equifax}; empty means skipped. Returns rows to save, or errors. */
+function agentRecord(vals, today){
+  const errors = [], rows = [];
+  AGENCIES.forEach(a => {
+    const max = a.scales[0];
+    const raw = vals && vals[a.id] != null ? String(vals[a.id]).replace(/[,\s]/g, '') : '';
+    if (raw === ''){ rows.push(draftToReading(a.id, max, {...emptyDraft(), skipped:true}, today)); return; }
+    if (!/^\d+$/.test(raw)){ errors.push(`${a.name}: “${raw.slice(0, 12)}” isn’t a whole number.`); return; }
+    const v = parseInt(raw, 10);
+    if (v > max){ errors.push(`${a.name}: ${nf(v)} is above ${nf(max)}, the top of its 0–${nf(max)} scale.`); return; }
+    rows.push(draftToReading(a.id, max, {...emptyDraft(), score:String(v)}, today));
+  });
+  if (!errors.length && rows.every(r => r.skipped)) errors.push('Enter at least one score.');
+  return errors.length ? {ok:false, errors} : {ok:true, rows, date:today};
+}
+
+/* Latest score, band and changes per agency, plus one sentence for the user. */
+function agentChanges(data, savedDate){
+  const agencies = AGENCIES.map(a => {
+    const scale = a.scales[0];
+    const rows = scoredOn(data.readings, a.id, scale);
+    const skipped = !!savedDate && data.readings.some(r => r.agency === a.id && r.date === savedDate && r.skipped);
+    const last = rows[rows.length - 1] || null;
+    const band = last ? bandOf(a.id, scale, last.score) : null;
+    const changes = deltaSet(rows).map(c => ({weeks: Math.round(c.days / 7), days:c.days, points:c.d}));
+    let t;
+    if (!last){
+      const other = data.readings.some(r => r.agency === a.id && !r.skipped && r.scale !== scale);
+      t = skipped ? `${a.name} skipped` : other ? `${a.name}: no readings on its current 0–${nf(scale)} scale yet` : `${a.name}: no readings yet`;
+    } else {
+      const base = `${a.name} ${nf(last.score)}${band ? ' ' + band.name : ''}`;
+      const ch = deltaSet(rows);
+      const tail = ch.length ? ch.map(c => `${signed(c.d)} over ${spanWords(c.days)}`).join(', ') : 'first reading';
+      if (skipped) t = `${a.name} skipped (last ${nf(last.score)}${band ? ' ' + band.name : ''} on ${fmtShort(last.date)})`;
+      else if (savedDate && last.date === savedDate) t = `${base}: ${tail}`;
+      else t = `${base} on ${fmtShort(last.date)}: ${tail}`;
+    }
+    return {agency:a.id, scale, latest: last ? {date:last.date, score:last.score, band: band ? band.name : null} : null, skipped, changes, text:t};
+  });
+  const text = (savedDate ? `Saved ${fmtShort(savedDate)}. ` : 'Latest: ') + agencies.map(x => x.text).join('. ') + '. ' + AGENT_NOTE;
+  return {agencies, text};
+}
+
+/* Last n check dates, newest first: [date, experian, transunion, equifax] as display strings. */
+function agentHistory(readings, n){
+  const dates = [...new Set(readings.map(r => r.date))].sort().reverse().slice(0, n);
+  return dates.map(d => [d].concat(AGENCIES.map(a => {
+    const r = readings.find(x => x.date === d && x.agency === a.id);
+    if (!r) return '';
+    if (r.skipped) return 'skipped';
+    return r.scale === a.scales[0] ? nf(r.score) : `${nf(r.score)} (0–${nf(r.scale)} scale)`;
+  })));
+}
+
+function AgentView({data, today, lockState, headRef, onRecord, onUndo, saved, needsBackup}){
+  const [errs, setErrs] = useState([]);
+  const [showHist, setShowHist] = useState(false);
+  const st = agentStatus(data, today, lockState);
+  const full = h('p', null, h('a', {href:'#'}, 'Open the full tracker'));
+  if (st.locked) return h('div', {className:'ag'},
+    h('h1', {ref:headRef, tabIndex:-1}, 'Credit score quick entry'),
+    h('p', {id:'ag-status', role:'status'}, st.text), full);
+  const ch = agentChanges(data, saved ? saved.date : null);
+  const submit = e => {
+    e.preventDefault();
+    const f = e.currentTarget, vals = {};
+    AGENCIES.forEach(a => { vals[a.id] = f.elements[a.id].value; });
+    const res = onRecord(vals);
+    if (!res.ok){ setErrs(res.errors); return; }
+    setErrs([]); f.reset();
+  };
+  const hist = showHist ? agentHistory(data.readings, 12) : null;
+  return h('div', {className:'ag'},
+    h('h1', {ref:headRef, tabIndex:-1}, 'Credit score quick entry'),
+    h('p', {id:'ag-status'}, st.text),
+    h('p', {id:'ag-summary', role:'status'}, ch.text),
+    saved && needsBackup && h('p', {className:'hint'}, 'No backup in the last 4 weeks. Export one in the full tracker.'),
+    h('form', {onSubmit:submit, noValidate:true, 'aria-describedby':'ag-hint'},
+      AGENCIES.map(a => h('div', {key:a.id, className:'ag-f'},
+        h('label', {htmlFor:'ag-' + a.id}, `${a.name} score (0–${nf(a.scales[0])})`),
+        h('input', {id:'ag-' + a.id, name:a.id, type:'text', inputMode:'numeric', autoComplete:'off', spellCheck:false}))),
+      h('p', {id:'ag-hint', className:'hint'}, 'Leave a box empty to skip that agency.'),
+      errs.length > 0 && h('div', {id:'ag-err', role:'alert', className:'err'}, errs.map((m, i) => h('p', {key:i}, m))),
+      h('div', {className:'row'},
+        h('button', {type:'submit', className:'btn'}, 'Save'),
+        saved && h('button', {type:'button', className:'btn ghost', onClick:onUndo}, 'Undo last entry'))),
+    h('details', null,
+      h('summary', null, 'Where to find each score'),
+      h('p', null, 'Experian: the Experian app or website (a free account updates about every 30 days when you log in). TransUnion: Credit Karma (weekly). Equifax: ClearScore (weekly).')),
+    h('p', null, h('button', {type:'button', className:'linkbtn', 'aria-expanded':showHist, onClick:() => setShowHist(v => !v)}, showHist ? 'Hide recent weeks' : 'Show last 12 weeks')),
+    hist && (hist.length
+      ? h('table', {className:'ag-t'},
+          h('thead', null, h('tr', null, ['Date'].concat(AGENCIES.map(a => a.name)).map(c => h('th', {key:c, scope:'col'}, c)))),
+          h('tbody', null, hist.map(row => h('tr', {key:row[0]}, row.map((c, i) => (i ? h('td', {key:i}, c || '—') : h('th', {key:i, scope:'row'}, fmtShort(c))))))))
+      : h('p', null, 'No readings yet.')),
+    full);
+}
+
 /* ---------- empty state and sample ---------- */
 const WHY_WEEKLY = 'ClearScore and Credit Karma refresh weekly, and a free Experian account about every 30 days when you log in, so a weekly check picks up each new number soon after it appears.';
 
@@ -2181,7 +2313,8 @@ function App(){
   const [meta, setMeta] = useState(bootMeta);
   const [lockTrouble, setLockTrouble] = useState(() => boot.kind !== 'enc' && bootMeta.locked === true);
   const [lockOffNotice, setLockOffNotice] = useState(false);
-  const [view, setView] = useState('dashboard');
+  const [view, setView] = useState(() => (location.hash === '#agent' ? 'agent' : 'dashboard'));
+  const [agentSaved, setAgentSaved] = useState(null);
   const [sampleHidden, setSampleHidden] = useState(false);
   const everSaved = useRef(false);
   const [wiz, setWiz] = useState(freshWiz);
@@ -2244,6 +2377,15 @@ function App(){
   }, []);
   useEffect(() => { const t = setInterval(() => { const n = todayISO(); setToday(p => (p === n ? p : n)); }, 60000); return () => clearInterval(t); }, []);
   useEffect(() => { if (navigated.current && viewHead.current) viewHead.current.focus(); }, [view]);
+  useEffect(() => {
+    const onHash = () => {
+      navigated.current = true;
+      if (location.hash === '#agent') setView('agent');
+      else { setAgentSaved(null); setView(v => (v === 'agent' ? 'dashboard' : v)); }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   const announce = useCallback(msg => {
     setToast(''); clearTimeout(toastTimer.current);
@@ -2301,6 +2443,21 @@ function App(){
     setData(next);
     requestPersist();
     runBackup(next);
+  };
+  const agentSave = vals => {
+    if (locked || lockTrouble) return {ok:false, errors:['Locked. Unlock it in the full tracker first.']};
+    const res = agentRecord(vals, today);
+    if (!res.ok) return res;
+    const prev = dataRef.current.readings.filter(r => r.date === res.date);
+    saveCheck(res.rows, res.date);
+    setAgentSaved({date:res.date, prev});
+    return res;
+  };
+  const agentUndo = () => {
+    if (!agentSaved) return;
+    saveCheck(agentSaved.prev, agentSaved.date);
+    setAgentSaved(null);
+    announce('Last entry undone.');
   };
 
   const doLock = useCallback(() => {
@@ -2792,6 +2949,8 @@ function App(){
         h('h3', {id:'future-h'}, 'A possible future idea'),
         h('p', null, 'If a provider ever offers an official consumer API or data export, a future version could import your scores from it. Until then, typing them in by hand is the only route this app uses.')),
       h('p', {className:'disclaimer'}, 'This app is not financial advice. Lenders use their own criteria, not these scores.'));
+  } else if (view === 'agent'){
+    content = null;
   } else if (view === 'history'){
     content = h('div', {className:'view'},
       h(History, {readings:data.readings, onEdit:openEdit, onDelete:r => setDialog({type:'delete', r}), headRef:viewHead}));
@@ -2876,6 +3035,15 @@ function App(){
           h('button', {type:'submit', className:'btn'}, 'Save changes'),
           h('button', {type:'button', className:'btn ghost', onClick:() => { setDialog(null); setEditDraft(null); }}, 'Cancel'))));
   }
+
+  if (view === 'agent') return h(Frag, null,
+    !storageOk && h('div', {className:'banner-wrap'}, h('p', {className:'banner', role:'status'}, 'Your browser isn’t saving data here. Export before you close.')),
+    h('main', {id:'main', className:'agmain'},
+      h(AgentView, {data, today, lockState: lockTrouble ? 'trouble' : locked ? 'locked' : null, headRef:viewHead,
+        onRecord:agentSave, onUndo:agentUndo, saved:agentSaved, needsBackup})),
+    h('div', {className:'toast', role:'status', 'aria-live':'polite'}, toast),
+    h('div', {className:'sr-only', role:'alert', 'aria-live':'assertive'}, srAlert),
+    dlg);
 
   return h(Frag, null,
     h('a', {className:'skip', href:'#main', onClick:e => { e.preventDefault(); const m = document.querySelector('main h2[tabindex]'); if (m) m.focus(); }}, 'Skip to content'),

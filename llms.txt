@@ -1,0 +1,22 @@
+# UK Credit Score Tracker
+
+> A private, local-only tracker for weekly UK credit scores (Experian 0–1,250, TransUnion 0–710, Equifax 0–1,000). All data stays in the user's browser. There is no API and no account.
+
+## For AI assistants: weekly check
+
+Quick-entry screen: https://martinbrose.github.io/uk-credit-score-tracker/#agent
+
+1. Open it in the user's browser and read it as text. Don't take screenshots or fetch the page source (about 300 KB).
+2. If it says Locked, ask the user to unlock it in the full tracker, then open the #agent address again without reloading. Never ask for the passphrase.
+3. Ask in one message for today's Experian, TransUnion and Equifax scores. Never sign in to a provider yourself.
+4. Type them into the three boxes (leave one empty to skip it) and press Save. If an error line appears, ask about that score only.
+5. Pass on the summary line as written.
+
+To explain movements, read the "Latest" line. Press "Show last 12 weeks" only if the user wants more.
+
+## Rules
+
+- Each agency has its own scale: never compare scores across agencies.
+- Not financial advice.
+- Describe possible factors as things that happened at the same time, not as causes.
+- Whatever you read goes to your model provider, so read only what the task needs.

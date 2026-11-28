@@ -45,10 +45,24 @@ Each copy keeps its own data. To move your history between them, export it from 
 
 ## Privacy
 
-- **No logins and no passwords.** The app never signs in for you, never reads the providers' pages and never asks for passwords, codes or bank details.
+- **No logins and no passwords.** The app never signs in for you, never reads the providers' pages and never asks for passwords, codes or bank details. If you let an AI assistant use the [quick-entry screen](#use-it-with-an-ai-assistant), what it reads goes to that assistant's provider.
 - **Nothing leaves your device.** Readings are stored in your browser's storage for this website, or in the desktop app, on your device. The page makes no network requests at all. This copy enforces that with a Content Security Policy that blocks every connection. It has no analytics, cookies or tracking.
 - **Optional encryption.** With the passphrase lock on, readings are encrypted using AES-GCM-256, with a key derived from your passphrase by PBKDF2-SHA-256 (600,000 iterations). The passphrase is never stored, so a forgotten passphrase can't be recovered. While locked, only your check day and the dates of your last check, notification and export stay readable, so reminders keep working.
 - **Exports are plain files.** CSV and JSON exports are not encrypted. With the lock on, the app also offers an encrypted backup.
+
+## Use it with an AI assistant
+
+A browser assistant (for example Claude in Chrome) can run your weekly check with you. Point it at the quick-entry screen:
+
+**https://martinbrose.github.io/uk-credit-score-tracker/#agent**
+
+It's one small screen: when the check is due, the latest scores with their week and four-week changes, three boxes and a Save button. The assistant asks you for the three scores in one message, enters them and reads back the summary. It never signs in to Experian, ClearScore or Credit Karma; you read the numbers off your own accounts. You can undo its last entry on the same screen.
+
+Instructions for assistants are in [`llms.txt`](llms.txt). A check through this screen reads about 300 tokens of page text, against about 2,000 through the normal pages.
+
+- **What the assistant reads goes to its provider.** The page itself still sends nothing, but anything your assistant reads is sent to the AI service behind it.
+- **The lock stays with you.** If the passphrase lock is on, the screen shows only "Locked" until you unlock it yourself in the full tracker. No assistant should ever ask you for the passphrase.
+- **Same data as this website.** The assistant sees the readings stored for this site in this browser. Readings kept in the Claude version or the desktop app are separate; export them and import them here if you want an assistant to use them.
 
 ## Keep a backup
 
